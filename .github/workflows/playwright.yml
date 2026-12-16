@@ -9,6 +9,7 @@ on:
     inputs:
       test_type:
         description: Choose test suite
+        description: Choose test suite
         required: true
         type: choice
         options:
@@ -20,6 +21,7 @@ on:
         default: all
       browser:
         description: Choose browser
+        description: Choose browser
         required: true
         type: choice
         options:
@@ -28,6 +30,7 @@ on:
           - webkit
         default: chromium
       headed:
+        description: Run browser in headed mode
         description: Run browser in headed mode
         required: true
         type: boolean
@@ -43,8 +46,6 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: windows-latest
-    permissions:
-      contents: read
 
     steps:
       - name: Checkout code
@@ -67,56 +68,51 @@ jobs:
 
       - name: Install Playwright browsers
         run: npx playwright install
+        run: npx playwright install
 
       - name: Run selected Playwright tests
-        id: run-tests
-        continue-on-error: true
         shell: pwsh
         env:
           TEST_TYPE: ${{ inputs.test_type || 'all' }}
           BROWSER: ${{ inputs.browser || 'chromium' }}
           HEADED: ${{ inputs.headed || false }}
+          ENV_FILE: env/.env.DIT
         run: |
+          $argsList = @()
           $argsList = @()
 
           switch ($env:TEST_TYPE) {
-            'sanity'     { $argsList += @('--grep', '@sanity') }
+            'sanity'    { $argsList += @('--grep', '@sanity') }
             'regression' { $argsList += @('--grep', '@regression') }
-            'API'        { $argsList += @('--grep', '@API') }
-            'web'        { $argsList += @('--grep', '@web') }
-            'all'        { }
-            default      { throw "Invalid test type: $env:TEST_TYPE" }
+            'API'       { $argsList += @('--grep', '@API') }
+            'web'       { $argsList += @('--grep', '@web') }
+            'all'       { }
+            default     { throw "Invalid test type: $env:TEST_TYPE" }
           }
 
-          $argsList += @('--project', $env:BROWSER)
+          if ($env:TEST_TYPE -eq 'API') {
+            $argsList += @('--project', 'API')
+          } elseif ($env:TEST_TYPE -eq 'sanity' -or $env:TEST_TYPE -eq 'regression' -or $env:TEST_TYPE -eq 'all') {
+            $argsList += @('--project', 'API', '--project', $env:BROWSER)
+          } else {
+            $argsList += @('--project', $env:BROWSER)
+          }
 
-          if ($env:HEADED -eq 'true') {
+          if ($env:TEST_TYPE -ne 'API' -and $env:HEADED -eq 'true') {
             $argsList += '--headed'
           }
 
           npx playwright test @argsList
-
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
 
       - name: Generate Allure HTML report
-        if: always()
-        shell: pwsh
-        run: |
-          if (!(Test-Path "allure-results")) {
-            Write-Warning "allure-results was not created; skipping Allure report generation."
-            exit 0
-          }
+        if: ${{ !cancelled() }}
+        run: npx allure generate allure-results --clean -o allure-report
 
-          npx --yes --package=allure-commandline@2.34.1 allure generate allure-results --clean -o allure-report
-
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-
-      - name: Upload Playwright report
-        if: always()
+      - name: Upload Playwright HTML report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -124,17 +120,8 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      - name: Upload Playwright failure artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-failure-artifacts
-          path: test-results/
-          retention-days: 30
-          if-no-files-found: ignore
-
       - name: Upload Allure HTML report
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: allure-report
@@ -142,8 +129,8 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      - name: Upload raw Allure results
-        if: always()
+      - name: Upload Allure raw results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: allure-results

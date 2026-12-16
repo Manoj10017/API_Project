@@ -1,70 +1,82 @@
 
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import dotenv from 'dotenv';
+
+dotenv.config({
+  path: path.resolve(
+    __dirname,
+    process.env.ENV_FILE || 'env/.env.DIT'
+  )
+});
 
 export default defineConfig({
 
   testDir: './tests',
-  //workers: 1,
-  outputDir: 'test-results',
+  testMatch: '**/*.spec.ts',
 
+  reporter: [
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['allure-playwright', { resultsDir: 'allure-results' }]
+  ],
+
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
 
-  // Maximum time for one complete test
-  timeout: 60000,
-
-  // Maximum time for expect assertions
-  expect: {
-    timeout: 10000
-  },
-  // use: {
-  //   actionTimeout: 0,
-  //   navigationTimeout: 30000
-  // },
-
-  // Maximum time for the entire test run
-  globalTimeout: 0,
-
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['allure-playwright', { outputFolder: 'allure-results' }]
-  ],
+  // reporter: [
+  //   ['html', { outputFolder: 'playwright-report', open: 'never' }],
+  //   ['allure-playwright', { resultsDir: 'allure-results' }]
+  // ],
 
   use: {
-    viewport: { width: 1280, height: 720 },
-
-    // Timeout for individual actions
-    actionTimeout: 15000,
-
-    // Timeout for page navigation
-    navigationTimeout: 30000,
-
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-    trace: 'retain-on-failure'
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure'
   },
 
   projects: [
     {
+      name: 'Setup',
+      testMatch: '**/global.setup.ts'
+    },
+    {
+      name: 'API',
+      testMatch: '**/api/**/*.spec.ts'
+    },
+    {
       name: 'chromium',
+      testMatch: '**/web/**/*.spec.ts',
+      dependencies: ['Setup'],
       use: {
-        browserName: 'chromium',
-        channel: process.env.CI ? undefined : 'chrome',
-        viewport: null,
-        launchOptions: {
-          args: ['--start-maximized']
-        }
+        ...devices['Desktop Chrome'],
+        storageState: path.resolve(
+          __dirname, 'playwright', '.auth', 'auth.json'
+        )
       }
     },
     {
       name: 'firefox',
-      use: { browserName: 'firefox', viewport: null }
+      testMatch: '**/web/**/*.spec.ts',
+      dependencies: ['Setup'],
+      use: {
+        ...devices['Desktop Firefox'],
+        storageState: path.resolve(
+          __dirname, 'playwright', '.auth', 'auth.json'
+        )
+      }
     },
     {
       name: 'webkit',
-      use: { browserName: 'webkit' }
+      testMatch: '**/web/**/*.spec.ts',
+      dependencies: ['Setup'],
+      use: {
+        ...devices['Desktop Safari'],
+        storageState: path.resolve(
+          __dirname, 'playwright', '.auth', 'auth.json'
+        )
+      }
     }
   ]
 });
