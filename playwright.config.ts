@@ -2,13 +2,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import dotenv from 'dotenv';
-
-const envFile = ( process.env.SIT || 'DIT').toUpperCase();
-dotenv.config({
-  path: path.resolve(__dirname, `env/.env.${envFile}`),
-})
-
 
 export default defineConfig({
   testDir: './tests',
