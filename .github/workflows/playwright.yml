@@ -65,6 +65,7 @@ jobs:
           TEST_TYPE: ${{ inputs.test_type || 'all' }}
           BROWSER: ${{ inputs.browser || 'chromium' }}
           HEADED: ${{ inputs.headed || false }}
+          ENV_FILE: env/.env.DIT
         run: |
           $argsList = @()
 
@@ -77,12 +78,16 @@ jobs:
             default     { throw "Invalid test type: $env:TEST_TYPE" }
           }
 
-          if ($env:TEST_TYPE -ne 'API') {
+          if ($env:TEST_TYPE -eq 'API') {
+            $argsList += @('--project', 'API')
+          } elseif ($env:TEST_TYPE -eq 'sanity' -or $env:TEST_TYPE -eq 'regression' -or $env:TEST_TYPE -eq 'all') {
+            $argsList += @('--project', 'API', '--project', $env:BROWSER)
+          } else {
             $argsList += @('--project', $env:BROWSER)
+          }
 
-            if ($env:HEADED -eq 'true') {
-              $argsList += '--headed'
-            }
+          if ($env:TEST_TYPE -ne 'API' -and $env:HEADED -eq 'true') {
+            $argsList += '--headed'
           }
 
           npx playwright test @argsList

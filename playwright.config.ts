@@ -2,6 +2,14 @@
 import { defineConfig, devices } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import dotenv from 'dotenv';
+
+dotenv.config({
+  path: path.resolve(
+    __dirname,
+    process.env.ENV_FILE || 'env/.env.DIT'
+  )
+});
 
 export default defineConfig({
   testDir: './tests',
@@ -33,7 +41,12 @@ export default defineConfig({
       testMatch: '**/global.setup.ts'
     },
     {
+      name: 'API',
+      testMatch: '**/api/**/*.spec.ts'
+    },
+    {
       name: 'chromium',
+      testMatch: '**/web/**/*.spec.ts',
       dependencies: ['Setup'],
       use: {
         ...devices['Desktop Chrome'],
@@ -44,6 +57,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
+      testMatch: '**/web/**/*.spec.ts',
       dependencies: ['Setup'],
       use: {
         ...devices['Desktop Firefox'],
@@ -54,6 +68,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      testMatch: '**/web/**/*.spec.ts',
       dependencies: ['Setup'],
       use: {
         ...devices['Desktop Safari'],
